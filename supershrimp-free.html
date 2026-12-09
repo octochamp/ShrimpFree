@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShrimpFree — free posture coach 🦐</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --panel: #121829;
+    --panel2: #1a2238;
+    --text: #eef2ff;
+    --muted: #8b95b5;
+    --accent: #ff7a45;
+    --good: #3ddc84;
+    --bad: #ff5470;
+    --warn: #ffc93d;
+    --shrimp: #ff8a5c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 700px at 70% -10%, #1b2440 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .badge-free {
+    background: linear-gradient(90deg, #3ddc84, #2bb673); color: #06281a;
+    font-weight: 800; font-size: 12px; padding: 5px 10px; border-radius: 999px; letter-spacing: .5px;
+  }
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid #232d4a; border-radius: 18px;
+    padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 12px; }
+
+  /* camera */
+  .cam-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4/3; }
+  video, .overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .cam-status {
+    position: absolute; left: 10px; bottom: 10px; font-size: 12px; background: rgba(0,0,0,.55);
+    padding: 4px 10px; border-radius: 999px; display: flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .dot.off { background: var(--bad); }
+
+  /* gauge */
+  .gauge-row { display: flex; gap: 18px; align-items: center; margin-bottom: 16px; }
+  .gauge {
+    --pct: 0; --c: var(--warn);
+    width: 150px; height: 150px; border-radius: 50%; flex-shrink: 0;
+    background: conic-gradient(var(--c) calc(var(--pct)*1%), #232d4a 0);
+    display: grid; place-items: center;
+  }
+  .gauge::before { content: ""; position: absolute; }
+  .gauge-inner {
+    width: 118px; height: 118px; border-radius: 50%; background: var(--panel);
+    display: grid; place-items: center; text-align: center;
+  }
+  .gauge-num { font-size: 38px; font-weight: 800; line-height: 1; }
+  .gauge-lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .status-text { font-size: 20px; font-weight: 700; min-height: 28px; }
+  .status-sub { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+
+  /* shrimp */
+  .shrimp-row { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .shrimp-box { width: 120px; height: 120px; flex-shrink: 0; filter: drop-shadow(0 0 calc(var(--glow)*1px) var(--shrimp)); transition: filter .5s; }
+  .shrimp-box svg { width: 100%; height: 100%; }
+  .lvl-name { font-weight: 800; font-size: 16px; }
+  .lvl-num { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .xpbar { height: 10px; background: #232d4a; border-radius: 999px; overflow: hidden; }
+  .xpfill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--warn)); border-radius: 999px; transition: width .4s; }
+  .xptext { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab {
+    background: var(--panel2); color: var(--muted); border: 1px solid #2a3557;
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .tab.active { background: var(--accent); color: #2a1200; border-color: var(--accent); }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  /* stats */
+  .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--panel2); border-radius: 12px; padding: 12px; }
+  .stat .v { font-size: 22px; font-weight: 800; }
+  .stat .k { font-size: 11px; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: .8px; }
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 140px; padding-top: 10px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar { width: 70%; border-radius: 8px 8px 4px 4px; min-height: 3px; background: #2a3557; }
+  .bar-lbl { font-size: 11px; color: var(--muted); }
+  .split { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #232d4a; margin-top: 6px; }
+  .split .g { background: var(--good); } .split .b { background: var(--bad); }
+
+  /* leaderboard */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 9px 8px; border-bottom: 1px solid #232d4a; }
+  tr.me td { background: rgba(255,122,69,.08); font-weight: 700; }
+  .rank { color: var(--muted); width: 34px; }
+  .demo-note { font-size: 11px; color: var(--muted); margin-top: 10px; }
+
+  /* controls */
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  button {
+    background: var(--accent); color: #2a1200; border: none; font-weight: 800;
+    padding: 10px 16px; border-radius: 12px; cursor: pointer; font-size: 14px;
+  }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid #2a3557; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=text] {
+    background: var(--panel2); border: 1px solid #2a3557; color: var(--text);
+    padding: 9px 12px; border-radius: 12px; font-size: 14px; width: 160px;
+  }
+  input[type=range] { accent-color: var(--accent); }
+  .slider-lbl { font-size: 12px; color: var(--muted); }
+
+  /* toasts */
+  #toasts { position: fixed; top: 18px; right: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 99; max-width: 320px; }
+  .toast {
+    background: var(--panel2); border: 1px solid #2a3557; border-left: 4px solid var(--warn);
+    padding: 12px 14px; border-radius: 12px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    animation: slidein .25s ease;
+  }
+  .toast.bad { border-left-color: var(--bad); }
+  @keyframes slidein { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .privacy {
+    margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🦐 Shrimp<span>Free</span></div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button id="notifBtn" class="ghost" style="padding:8px 12px;font-size:13px">Enable notifications</button>
+      <div class="badge-free">FREE · ON-DEVICE AI</div>
+    </div>
+  </header>
+
+  <div id="fileWarn" style="display:none;background:#3a2410;border:1px solid #7a4a1e;border-left:4px solid var(--warn);border-radius:14px;padding:14px 16px;margin-bottom:20px;font-size:14px;line-height:1.6">
+    ⚠️ <b>You opened this file directly from disk.</b> Browsers block the on-device AI engine there ("Invalid security origin").<br/>
+    <b>Fix:</b> double-click <code style="background:#2a1c08;padding:2px 6px;border-radius:6px">start.bat</code> (next to this file) — it starts a private local server and opens the app in your browser. Or host this file anywhere with https (GitHub Pages works, free). Your camera still never leaves your machine either way.
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: camera + shrimp -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="card">
+        <h3>Camera</h3>
+        <div class="cam-wrap">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay" class="overlay"></canvas>
+          <div class="cam-status"><div class="dot" id="camDot"></div><span id="camText">Camera off</span></div>
+        </div>
+        <div class="controls">
+          <button id="startBtn">Start coaching</button>
+          <button id="stopBtn" class="ghost" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Your shrimp</h3>
+        <div class="shrimp-row">
+          <div class="shrimp-box" id="shrimpBox">
+            <svg viewBox="0 0 200 200" id="shrimpSvg">
+              <!-- antennae -->
+              <path d="M148,78 C165,55 185,48 192,30" stroke="var(--shrimp)" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <path d="M150,84 C172,72 190,68 198,52" stroke="var(--shrimp)" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+              <!-- body curl -->
+              <path d="M58,152 A58,58 0 1 1 143,92" stroke="var(--shrimp)" stroke-width="30" fill="none" stroke-linecap="round"/>
+              <!-- tail fan -->
+              <path d="M58,152 L34,168 M58,152 L30,150 M58,152 L42,172" stroke="var(--shrimp)" stroke-width="9" fill="none" stroke-linecap="round"/>
+              <!-- legs -->
+              <path d="M78,168 L70,184 M100,172 L95,188 M122,168 L120,184" stroke="var(--shrimp)" stroke-width="6" fill="none" stroke-linecap="round" opacity=".8"/>
+              <!-- head -->
+              <circle cx="145" cy="90" r="24" fill="var(--shrimp)"/>
+              <!-- eye -->
+              <circle cx="152" cy="82" r="7" fill="#fff"/>
+              <circle cx="154" cy="83" r="3.5" fill="#1a1a2e"/>
+              <!-- mouth: toggled by JS -->
+              <path id="mouth" d="M146,100 q7,7 14,0" stroke="#1a1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div style="flex:1">
+            <div class="lvl-name" id="lvlName">Hatchling</div>
+            <div class="lvl-num" id="lvlNum">Level 1 / 10</div>
+            <div class="xpbar"><div class="xpfill" id="xpFill"></div></div>
+            <div class="xptext" id="xpText">0 XP · 10 XP per minute of good posture</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: score + analytics -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="card">
+        <h3>Live posture</h3>
+        <div class="gauge-row">
+          <div class="gauge" id="gauge"><div class="gauge-inner">
+            <div><div class="gauge-num" id="scoreNum">--</div><div class="gauge-lbl">POSTURE SCORE</div></div>
+          </div></div>
+          <div>
+            <div class="status-text" id="statusText">Press start to begin</div>
+            <div class="status-sub" id="statusSub">Keep your webcam in view, sit at normal laptop distance.</div>
+          </div>
+        </div>
+        <div class="controls">
+          <span class="slider-lbl">Slouch alert threshold:</span>
+          <input type="range" id="thresh" min="40" max="75" value="55" style="width:140px" />
+          <span class="slider-lbl" id="threshVal">&lt; 55</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-pane="today">Today</button>
+          <button class="tab" data-pane="week">Last 7 days</button>
+          <button class="tab" data-pane="board">Leaderboard</button>
+        </div>
+
+        <div class="pane active" id="pane-today">
+          <div class="stat-cards">
+            <div class="stat"><div class="v" id="tGood">0m</div><div class="k">Good posture</div></div>
+            <div class="stat"><div class="v" id="tBad">0m</div><div class="k">Slouching</div></div>
+            <div class="stat"><div class="v" id="tAvg">--</div><div class="k">Avg score</div></div>
+            <div class="stat"><div class="v" id="tXp">0</div><div class="k">XP today</div></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted)">Good vs bad time (today)</div>
+          <div class="split"><div class="g" id="splitG" style="width:50%"></div><div class="b" id="splitB" style="width:50%"></div></div>
+        </div>
+
+        <div class="pane" id="pane-week">
+          <div class="chart" id="chart"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px">Average posture score per day</div>
+        </div>
+
+        <div class="pane" id="pane-board">
+          <div class="controls" style="margin-bottom:14px">
+            <input type="text" id="nameInput" placeholder="Your shrimp name" maxlength="20" />
+            <button id="saveName" class="ghost" style="padding:8px 12px;font-size:13px">Save</button>
+          </div>
+          <table id="boardTable"><tbody></tbody></table>
+          <div class="demo-note">Rivals are offline demo shrimps. Your XP is real and saved on this device only.</div>
+        </div>
+      </div>
+
+      <div class="privacy">
+        100% private — the pose model runs in your browser via MediaPipe. No video or images ever leave your machine.<br/>
+        The ~5 MB AI library + model are downloaded once (jsdelivr → unpkg → esm.sh fallbacks), then everything runs locally.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script type="module">
+// ---------- persistence ----------
+const LS_PROFILE = "ssfree_profile";
+const LS_LOG = "ssfree_log";
+const profile = JSON.parse(localStorage.getItem(LS_PROFILE) || '{"xp":0,"name":"","xpToday":0,"date":""}');
+let log = JSON.parse(localStorage.getItem(LS_LOG) || "{}");
+function todayKey() { return new Date().toISOString().slice(0,10); }
+function dayLog(k = todayKey()) {
+  if (!log[k]) log[k] = { g:0, b:0, s:0, n:0, xp:0 };
+  return log[k];
+}
+function saveProfile() { localStorage.setItem(LS_PROFILE, JSON.stringify(profile)); }
+function saveLog() {
+  // keep last 30 days
+  const keys = Object.keys(log).sort();
+  while (keys.length > 30) delete log[keys.shift()];
+  localStorage.setItem(LS_LOG, JSON.stringify(log));
+}
+// roll over xpToday on new day
+if (profile.date !== todayKey()) { profile.xpToday = 0; profile.date = todayKey(); saveProfile(); }
+
+// ---------- levels ----------
+const LEVELS = [
+  [0,"Hatchling"],[150,"Bendsy"],[400,"Desk Diver"],[800,"Slouch Slayer"],
+  [1400,"Back Beacon"],[2200,"Spine Sentinel"],[3200,"Core Commander"],
+  [4500,"Posture Pro"],[6000,"Shrimp Sage"],[8000,"Golden Shrimp"]
+];
+function levelFor(xp) {
+  let lvl = 1;
+  for (let i = LEVELS.length-1; i >= 0; i--) if (xp >= LEVELS[i][0]) { lvl = i+1; break; }
+  return lvl;
+}
+const SHRIMP_COLORS = ["#8fa3c7","#a5b4d4","#b9c6e2","#cfd9ee","#ffe9a8",
+                      "#ffd166","#ffb347","#ff9a3c","#ff8a2a","#ffd700"];
+
+// ---------- toasts & notifications ----------
+function toast(msg, bad=false) {
+  const t = document.createElement("div");
+  t.className = "toast" + (bad ? " bad" : "");
+  t.textContent = msg;
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .4s"; setTimeout(()=>t.remove(), 400); }, 6000);
+}
+const notifBtn = document.getElementById("notifBtn");
+notifBtn.onclick = async () => {
+  const p = await Notification.requestPermission();
+  if (p === "granted") { toast("🔔 Notifications enabled — slouch alerts will pop up even when this tab is in the background."); notifBtn.textContent = "Notifications on ✓"; }
+  else { toast("Notifications blocked by browser. In-app alerts still work.", true); notifBtn.textContent = "Notifications off"; }
+};
+if (Notification.permission === "granted") notifBtn.textContent = "Notifications on ✓";
+function notify(title, body) {
+  if (Notification.permission === "granted") { try { new Notification(title, { body }); } catch(e){} }
+}
+
+// ---------- tabs ----------
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("pane-" + btn.dataset.pane).classList.add("active");
+  };
+});
+
+// ---------- name / leaderboard ----------
+const nameInput = document.getElementById("nameInput");
+nameInput.value = profile.name || "";
+document.getElementById("saveName").onclick = () => {
+  profile.name = nameInput.value.trim() || "anonymous_shrimp";
+  saveProfile(); renderBoard(); toast("🦐 Saved as " + profile.name);
+};
+const DEMO_RIVALS = [
+  ["office_octopus", 11, 117400],["spine_slayer", 11, 109220],
+  ["keep_it_shrimple", 10, 88841],["vegan_shrimp", 10, 83232],
+  ["high_hamster", 10, 81980],["dutch_carp", 10, 81865],
+  ["responsible_chicken", 10, 60650]
+];
+function renderBoard() {
+  const me = { name: profile.name || "you (set a name)", lvl: levelFor(profile.xp), xp: profile.xp, me: true };
+  const rows = [...DEMO_RIVALS.map(r => ({name:r[0], lvl:r[1], xp:r[2]})), me].sort((a,b)=>b.xp-a.xp);
+  document.querySelector("#boardTable tbody").innerHTML = rows.map((r,i) =>
+    `<tr class="${r.me?'me':''}"><td class="rank">${i+1}</td><td>${r.name}</td><td>Lv.${r.lvl}</td><td style="text-align:right">${r.xp.toLocaleString()} XP</td></tr>`
+  ).join("");
+}
+renderBoard();
+
+// ---------- shrimp render ----------
+function renderShrimp(score) {
+  const lvl = levelFor(profile.xp);
+  document.getElementById("lvlName").textContent = LEVELS[lvl-1][1];
+  document.getElementById("lvlNum").textContent = `Level ${lvl} / 10`;
+  const cur = LEVELS[lvl-1][0], next = lvl < 10 ? LEVELS[lvl][0] : null;
+  const pct = next ? Math.min(100, (profile.xp - cur) / (next - cur) * 100) : 100;
+  document.getElementById("xpFill").style.width = pct + "%";
+  document.getElementById("xpText").textContent = `${Math.floor(profile.xp).toLocaleString()} XP` + (next ? ` · ${Math.ceil(next - profile.xp)} to next level` : " · MAX LEVEL 🏆");
+  const box = document.getElementById("shrimpBox");
+  box.style.setProperty("--shrimp", SHRIMP_COLORS[lvl-1]);
+  box.style.setProperty("--glow", (lvl * 1.2).toFixed(0));
+  // mood
+  const mouth = document.getElementById("mouth");
+  if (score == null) mouth.setAttribute("d", "M146,100 l14,0");
+  else if (score >= 70) mouth.setAttribute("d", "M146,98 q7,8 14,0");
+  else if (score >= 50) mouth.setAttribute("d", "M146,101 l14,0");
+  else mouth.setAttribute("d", "M146,104 q7,-8 14,0");
+}
+
+// ---------- gauge / status ----------
+function scoreColor(s) { return s >= 75 ? "var(--good)" : s >= 50 ? "var(--warn)" : "var(--bad)"; }
+function renderScore(score, inFrame) {
+  const g = document.getElementById("gauge");
+  const num = document.getElementById("scoreNum");
+  const st = document.getElementById("statusText");
+  const sub = document.getElementById("statusSub");
+  if (score == null) { g.style.setProperty("--pct", 0); num.textContent = "--"; return; }
+  g.style.setProperty("--pct", score);
+  g.style.setProperty("--c", scoreColor(score));
+  num.textContent = Math.round(score);
+  if (!inFrame) { st.textContent = "📷 Can't see you"; st.style.color = "var(--muted)"; sub.textContent = "Face the camera, keep your head and shoulders in frame."; return; }
+  if (score >= 75) { st.textContent = "💪 Shrimp-free!"; st.style.color = "var(--good)"; sub.textContent = "Back straight, screen at eye level. Keep it up — XP is flowing."; }
+  else if (score >= 50) { st.textContent = "🦐 Getting shrimpy…"; st.style.color = "var(--warn)"; sub.textContent = "Shoulders back, chin level. You're drifting into the bend."; }
+  else { st.textContent = "🦐 Full shrimp mode!"; st.style.color = "var(--bad)"; sub.textContent = "Head down, shoulders rolled forward. Unbend right now."; }
+  renderShrimp(score);
+}
+
+// ---------- analytics render ----------
+function fmtMin(sec) { const m = Math.floor(sec/60); return m < 1 ? "<1m" : m + "m"; }
+function renderToday() {
+  const d = dayLog();
+  document.getElementById("tGood").textContent = fmtMin(d.g);
+  document.getElementById("tBad").textContent = fmtMin(d.b);
+  document.getElementById("tAvg").textContent = d.n ? Math.round(d.s/d.n) : "--";
+  document.getElementById("tXp").textContent = Math.floor(d.xp).toLocaleString();
+  const tot = d.g + d.b || 1;
+  document.getElementById("splitG").style.width = (d.g/tot*100) + "%";
+  document.getElementById("splitB").style.width = (d.b/tot*100) + "%";
+}
+function renderWeek() {
+  const chart = document.getElementById("chart");
+  chart.innerHTML = "";
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(); dt.setDate(dt.getDate() - i);
+    const k = dt.toISOString().slice(0,10);
+    const d = log[k];
+    const avg = d && d.n ? d.s/d.n : null;
+    const col = document.createElement("div"); col.className = "bar-col";
+    const bar = document.createElement("div"); bar.className = "bar";
+    if (avg != null) { bar.style.height = Math.max(4, avg) + "%"; bar.style.background = scoreColor(avg); }
+    bar.title = d && d.n ? `avg ${Math.round(avg)} · good ${fmtMin(d.g)} / bad ${fmtMin(d.b)}` : "no data";
+    const lbl = document.createElement("div"); lbl.className = "bar-lbl";
+    lbl.textContent = i === 0 ? "Today" : dt.toLocaleDateString(undefined, { weekday: "short" }).slice(0,2);
+    col.append(bar, lbl); chart.appendChild(col);
+  }
+}
+
+// ---------- posture engine ----------
+const video = document.getElementById("video");
+const overlay = document.getElementById("overlay");
+const octx = overlay.getContext("2d");
+let landmarker = null;
+let running = false;
+let lastVideoTime = -1;
+let smoothScore = null;
+let lowSince = null, lastAlert = 0, lastStretch = Date.now();
+let uiAccum = 0, sampleAccum = 0;
+let thresh = +document.getElementById("thresh").value;
+document.getElementById("thresh").oninput = e => { thresh = +e.target.value; document.getElementById("threshVal").textContent = "< " + thresh; };
+
+const L = { NOSE:0, LEAR:7, REAR:8, LSH:11, RSH:12, LHIP:23, RHIP:24 };
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+function computeScore(lm) {
+  const need = [L.NOSE, L.LSH, L.RSH];
+  if (need.some(i => lm[i].visibility < 0.5)) return { inFrame:false };
+  const nose = lm[L.NOSE], lsh = lm[L.LSH], rsh = lm[L.RSH];
+  const shMid = { x:(lsh.x+rsh.x)/2, y:(lsh.y+rsh.y)/2 };
+  const sw = Math.max(dist(lsh, rsh), 0.05);
+  const earsOk = lm[L.LEAR].visibility > 0.4 && lm[L.REAR].visibility > 0.4;
+  const earMid = earsOk ? { x:(lm[L.LEAR].x+lm[L.REAR].x)/2, y:(lm[L.LEAR].y+lm[L.REAR].y)/2 } : null;
+
+  // 1) head drop: how far the head sinks toward the shoulder line (hunch)
+  const ref = earMid ? earMid.y - shMid.y : nose.y - shMid.y;   // negative when upright
+  const g1 = Math.max(0, Math.min(1, (-0.42 - ref) / (-0.42 - 0.08))); // ref=-0.42 great → 0.08 slouch → 0
+
+  // 2) shoulder rounding: shoulders narrow vs hips
+  let g2 = null;
+  if (lm[L.LHIP].visibility > 0.5 && lm[L.RHIP].visibility > 0.5) {
+    const hw = Math.max(dist(lm[L.LHIP], lm[L.RHIP]), 0.05);
+    const ratio = sw / hw; // ~1.0 upright, shrinks when shoulders round
+    g2 = Math.max(0, Math.min(1, (ratio - 0.72) / (1.08 - 0.72)));
+  }
+
+  // 3) shoulder tilt (leaning to one side)
+  const tilt = Math.abs(lsh.y - rsh.y) / sw;
+  const g3 = Math.max(0, 1 - tilt / 0.18);
+
+  let wSum = 0, sSum = 0;
+  sSum += 0.45 * g1; wSum += 0.45;
+  if (g2 != null) { sSum += 0.30 * g2; wSum += 0.30; }
+  sSum += 0.25 * g3; wSum += 0.25;
+
+  return { inFrame:true, score: Math.round(100 * sSum / wSum), pts:{nose,lsh,rsh,earMid} };
+}
+
+function drawOverlay(pts) {
+  const W = overlay.width = video.videoWidth || 640;
+  const H = overlay.height = video.videoHeight || 480;
+  octx.clearRect(0,0,W,H);
+  if (!pts) return;
+  const P = p => ({ x: p.x*W, y: p.y*H });
+  octx.lineWidth = 3; octx.strokeStyle = "rgba(255,138,92,.9)";
+  octx.beginPath(); octx.moveTo(...Object.values(P(pts.lsh))); octx.lineTo(...Object.values(P(pts.rsh))); octx.stroke();
+  if (pts.earMid) { octx.strokeStyle = "rgba(61,220,132,.8)"; octx.beginPath(); octx.moveTo(...Object.values(P(pts.earMid))); octx.lineTo(...Object.values(P(pts.nose))); octx.stroke(); }
+  for (const p of [pts.lsh, pts.rsh]) { const q = P(p); octx.fillStyle="#ff8a5c"; octx.beginPath(); octx.arc(q.x,q.y,6,0,7); octx.fill(); }
+  const n = P(pts.nose); octx.fillStyle="#3ddc84"; octx.beginPath(); octx.arc(n.x,n.y,6,0,7); octx.fill();
+}
+
+// The AI library is loaded from a CDN — try several in order so one blocked
+// host (ad blocker, corporate proxy, flaky network) doesn't kill the app.
+const CDNS = [
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
+  "https://unpkg.com/@mediapipe/tasks-vision@0.10.14",
+  "https://esm.sh/@mediapipe/tasks-vision@0.10.14"
+];
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+async function initModel() {
+  if (landmarker) return;
+  toast("⏳ Loading on-device pose model (~5 MB, one time)…");
+  let lastErr = null;
+  for (const base of CDNS) {
+    try {
+      const vision = await import(base + "/vision_bundle.mjs");
+      const fileset = await vision.FilesetResolver.forVisionTasks(base + "/wasm");
+      // GPU first, CPU as fallback (some machines/drivers fail on GPU)
+      for (const delegate of ["GPU", "CPU"]) {
+        try {
+          landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: MODEL_URL, delegate },
+            runningMode: "VIDEO", numPoses: 1
+          });
+          return;
+        } catch (de) { console.warn("delegate failed:", delegate, de); }
+      }
+    } catch (e) {
+      lastErr = e; console.warn("CDN failed:", base, e);
+    }
+  }
+  throw new Error("Couldn't load the AI model from any CDN (" +
+    (lastErr?.message || lastErr) + "). Check your internet connection, " +
+    "or allow cdn.jsdelivr.net / unpkg.com in ad blockers & firewalls, then press Start again.");
+}
+
+async function start() {
+  try {
+    await initModel();
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    running = true; lastVideoTime = -1;
+    document.getElementById("startBtn").disabled = true;
+    document.getElementById("stopBtn").disabled = false;
+    const dot = document.getElementById("camDot"); dot.className = "dot on";
+    document.getElementById("camText").textContent = "Live · 100% local";
+    loop();
+  } catch (e) {
+    console.error(e);
+    if (/security origin/i.test(String(e.message || e))) {
+      const w = document.getElementById("fileWarn"); if (w) w.style.display = "block";
+      toast("⚠️ The AI engine can't run from a file:// page. Use start.bat (local server) or host over https — see the warning banner.", true);
+    } else {
+      toast("⚠️ " + (e.message || e), true);
+    }
+  }
+}
+function stop() {
+  running = false;
+  const s = video.srcObject; if (s) s.getTracks().forEach(t => t.stop());
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("stopBtn").disabled = true;
+  const dot = document.getElementById("camDot"); dot.className = "dot off";
+  document.getElementById("camText").textContent = "Camera off";
+  octx.clearRect(0,0,overlay.width,overlay.height);
+}
+document.getElementById("startBtn").onclick = start;
+document.getElementById("stopBtn").onclick = stop;
+
+function loop() {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  let res; try { res = landmarker.detectForVideo(video, performance.now()); } catch(e) { return; }
+  const lm = res?.landmarks?.[0];
+  if (!lm) { renderScore(smoothScore, false); drawOverlay(null); return; }
+
+  const r = computeScore(lm);
+  if (r.inFrame) {
+    smoothScore = smoothScore == null ? r.score : smoothScore*0.85 + r.score*0.15;
+    drawOverlay(r.pts);
+
+    // slouch alert: below threshold for 8s straight, cooldown 90s
+    const now = Date.now();
+    if (smoothScore < thresh) {
+      lowSince = lowSince ?? now;
+      if (now - lowSince > 8000 && now - lastAlert > 90000) {
+        lastAlert = now;
+        toast("🦐 Slouch detected! Shoulders back, screen at eye level.", true);
+        notify("ShrimpFree: slouch alert", "You've been sitting like a shrimp for 8 seconds. Straighten up!");
+      }
+    } else lowSince = null;
+
+    // stretch break every 30 min
+    if (now - lastStretch > 30*60*1000) {
+      lastStretch = now;
+      toast("🧘 30 minutes in — stand up, stretch, get some water.");
+      notify("ShrimpFree: stretch break", "You've been sitting for 30 minutes. Get up and move!");
+    }
+  } else {
+    drawOverlay(null);
+  }
+
+  // throttled UI + per-second sample
+  const t = performance.now();
+  uiAccum += 16; sampleAccum += 16;
+  if (uiAccum > 200) { uiAccum = 0; renderScore(smoothScore, r.inFrame); }
+  if (sampleAccum > 1000 && r.inFrame && smoothScore != null) {
+    sampleAccum = 0;
+    const d = dayLog();
+    d.n++; d.s += Math.round(smoothScore);
+    const good = smoothScore >= thresh;
+    if (good) { d.g++; profile.xp += 1/6; profile.xpToday += 1/6; d.xp += 1/6; }
+    else d.b++;
+    saveProfile(); saveLog();
+    renderToday(); renderShrimp(smoothScore);
+    if (levelFor(profile.xp) > lastLvl) { toast(`🎉 Level up! You are now Lv.${levelFor(profile.xp)} — ${LEVELS[levelFor(profile.xp)-1][1]}`); notify("ShrimpFree: level up!", `Your shrimp evolved to ${LEVELS[levelFor(profile.xp)-1][1]} (Lv.${levelFor(profile.xp)})`); }
+    lastLvl = levelFor(profile.xp);
+    if (Math.random() < 0.1) renderBoard();
+  }
+}
+let lastLvl = levelFor(profile.xp);
+
+// file:// origins are rejected by the MediaPipe WASM engine — warn before they hit it
+if (location.protocol === "file:") document.getElementById("fileWarn").style.display = "block";
+
+// init UI
+renderShrimp(null);
+renderToday();
+renderWeek();
+setInterval(renderWeek, 60000);
+</script>
+</body>
+</html>
